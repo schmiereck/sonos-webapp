@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sonos Control</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f0f2f5; }
+        .container { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 6px 12px rgba(0,0,0,0.1); text-align: center; width: 320px; }
+        .album-art { width: 100%; height: auto; border-radius: 8px; margin-bottom: 1rem; }
+        .track-info { margin-bottom: 1rem; }
+        .track-title { font-size: 1.2rem; font-weight: bold; margin: 0; }
+        .track-artist { font-size: 1rem; color: #666; margin: 0; }
+        .controls button { font-size: 1.5rem; padding: 0.8rem 1.5rem; margin: 0.5rem; cursor: pointer; border-radius: 50%; border: 1px solid #ddd; width: 60px; height: 60px; }
+        .volume-control { display: flex; align-items: center; justify-content: center; margin-top: 1rem; }
+        .volume-control input { width: 60%; }
+        #status { margin-top: 1rem; font-size: 0.9rem; color: #888; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <img id="albumArt" src="https://via.placeholder.com/320" alt="Album Art" class="album-art">
+        <div class="track-info">
+            <p id="trackTitle" class="track-title">Unknown Title</p>
+            <p id="trackArtist" class="track-artist">Unknown Artist</p>
+        </div>
+        <div class="controls">
+            <button id="playBtn">▶️</button>
+            <button id="pauseBtn">⏸️</button>
+        </div>
+        <div class="volume-control">
+            <label for="volumeSlider">🔊</label>
+            <input type="range" id="volumeSlider" min="0" max="50" value="15">
+            <span id="volumeValue">15</span>
+        </div>
+        <p id="status">Status: Loading...</p>
+    </div>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const playBtn = document.getElementById('playBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const volumeValue = document.getElementById('volumeValue');
+        const albumArtEl = document.getElementById('albumArt');
+        const trackTitleEl = document.getElementById('trackTitle');
+        const trackArtistEl = document.getElementById('trackArtist');
+
+        async function fetchApi(endpoint, options = {}) {
+            try {
+                const response = await fetch(endpoint, options);
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                return await response.json();
+            } catch (e) {
+                statusEl.textContent = `Error: ${e.message}`;
+            }
+        }
+
+        async function getStatus() {
+            const data = await fetchApi('/api/status');
+            if (data) statusEl.textContent = `Status: ${data.status}`;
+        }
+        
+        async function updateNowPlaying() {
+            const data = await fetchApi('/api/now-playing');
+            if (data) {
+                trackTitleEl.textContent = data.title || 'Unknown Title';
+                trackArtistEl.textContent = data.artist || 'Unknown Artist';
+                albumArtEl.src = data.albumArt || 'https://via.placeholder.com/320';
+            }
+        }
+
+        playBtn.addEventListener('click', () => fetchApi('/api/play', { method: 'POST' }).then(getStatus));
+        pauseBtn.addEventListener('click', () => fetchApi('/api/pause', { method: 'POST' }).then(getStatus));
+
+        volumeSlider.addEventListener('input', e => volumeValue.textContent = e.target.value);
+        volumeSlider.addEventListener('change', e => {
+            fetchApi('/api/volume', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ level: parseInt(e.target.value, 10) })
+            });
+        });
+
+        function refreshAll() {
+            getStatus();
+            updateNowPlaying();
+        }
+
+        // Initial load and periodic refresh
+        refreshAll();
+        setInterval(refreshAll, 5000);
+    </script>
+</body>
+</html>
